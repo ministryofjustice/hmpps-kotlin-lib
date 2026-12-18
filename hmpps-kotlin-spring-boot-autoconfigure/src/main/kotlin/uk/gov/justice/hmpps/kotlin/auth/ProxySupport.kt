@@ -10,6 +10,10 @@ import java.util.Properties
 private const val DEFAULT_PROXY_PORT: Int = 3128
 private val regexMetaCharacters = setOf('\\', '.', '^', '$', '+', '?', '(', ')', '[', ']', '{', '}', '|')
 
+private fun newHttpClient(): HttpClient = ConnectionPoolSettings.connectionProvider
+  ?.let { HttpClient.create(it) }
+  ?: HttpClient.create()
+
 internal data class ProxyConfiguration(
   val host: String,
   val port: Int,
@@ -17,11 +21,11 @@ internal data class ProxyConfiguration(
 )
 
 internal fun proxyAwareHttpClient(responseTimeout: Duration, connectionTimeout: Duration): HttpClient {
-  val proxyConfiguration = resolveProxyConfiguration() ?: return HttpClient.create()
+  val proxyConfiguration = resolveProxyConfiguration() ?: return newHttpClient()
     .responseTimeout(responseTimeout)
     .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, connectionTimeout.toMillis().toInt())
 
-  return HttpClient.create()
+  return newHttpClient()
     .responseTimeout(responseTimeout)
     .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, connectionTimeout.toMillis().toInt())
     .proxy { proxy ->
