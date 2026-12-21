@@ -45,28 +45,6 @@ You can change the default 30 second timeout when fetching client credentials. T
 
 For additional customizations you would need to opt out entirely.
 
-### Connection pool
-
-HTTP clients created by the library (`WebClient`s and the client credentials token clients) share a Reactor Netty connection pool. It closes idle connections before intermediaries such as load balancers, ingress or NAT do. Without this, a pooled connection that has been closed silently by the other side can be reused, and the request fails with `Connection reset by peer` or `PrematureCloseException`.
-
-The defaults can be overridden with standard Spring properties, either in `application.yml` or as environment variables such as `HMPPS_WEBCLIENT_CONNECTION_POOL_MAX_IDLE_TIME=10s`. Durations accept values like `20s` or `5m`.
-
-| Property | Default | Description |
-|---|---|---|
-| `hmpps.webclient.connection-pool.max-idle-time` | `20s` | Close connections idle for longer than this. Keep it below the shortest idle timeout of any intermediary between you and the services you call. |
-| `hmpps.webclient.connection-pool.max-life-time` | `5m` | Maximum age of a connection, regardless of use. |
-| `hmpps.webclient.connection-pool.evict-interval` | `30s` | How often the pool is swept in the background for expired connections. Expired connections are never handed out, even before they are swept. |
-| `hmpps.webclient.connection-pool.pending-acquire-timeout` | `10s` | How long a request waits for a free connection when the pool is full. This wait is not covered by the connection or response timeouts. Reactor Netty's default is 45s. |
-| `hmpps.webclient.connection-pool.max-connections` | Reactor Netty default | Maximum connections per remote host. The Reactor Netty default is `max(2 x CPUs, 16)`. |
-| `hmpps.webclient.connection-pool.pending-acquire-max-count` | Reactor Netty default | Maximum requests waiting for a connection per remote host. The Reactor Netty default is `2 x max-connections`. |
-| `hmpps.webclient.connection-pool.enabled` | `true` | Set to `false` to revert to Reactor Netty's default global pool. All the settings above are then ignored. |
-
-Notes:
-* The properties are bound by an `EnvironmentPostProcessor` at startup. Invalid values (non-positive durations or counts) fail startup.
-* Settings with a library default take precedence over the equivalent `reactor.netty.pool.*` system properties. Settings left as the Reactor Netty default still honour them.
-* There is one pool per JVM, created on first use. If several Spring contexts start in the same JVM (e.g. in a test suite), the first settings used apply, and different settings from later contexts are logged and ignored.
-* `WebClient`s that you build yourself without the library's builder functions, or whose connector you replace with `mutate().clientConnector(...)`, do not use this pool.
-
 ## How do I opt out?
 
 The `OAuth2AuthorizedClientManager`/`ReactiveOAuth2AuthorizedClientManager` beans have annotation `@ConditionalOnMissingBean` so you can override them with your own implementation.
