@@ -8,6 +8,8 @@ For servlet based web servers extend class `HealthPingCheck`. Examples of extend
 
 For reactive based web servers extend class `ReactiveHealthPingCheck`. Examples of extending this class can be found in `test-app-reactive` file `HealthCheck.kt`.
 
+If a ping fails with a connection error, such as a read timeout or connection reset, it is retried once before the component is reported as `DOWN`. This means a downstream service that doesn't respond at all takes up to twice the health timeout to be reported as `DOWN`. Error responses, such as a 503 from the downstream service, are not retried.
+
 ## What can I customize?
 
 There is no customization provided for any of the above, so you'd need to opt out entirely to change the default behaviour.

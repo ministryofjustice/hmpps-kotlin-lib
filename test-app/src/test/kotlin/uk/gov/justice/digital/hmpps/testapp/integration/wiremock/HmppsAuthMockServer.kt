@@ -5,12 +5,15 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.exactly
 import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
+import com.github.tomakehurst.wiremock.http.Fault
 import com.github.tomakehurst.wiremock.http.HttpHeader
 import com.github.tomakehurst.wiremock.http.HttpHeaders
+import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
@@ -33,7 +36,9 @@ class HmppsAuthApiExtension :
   }
 
   override fun beforeEach(context: ExtensionContext) {
-    hmppsAuth.resetRequests()
+    // Reset stubs as well as requests so that stubs set by one test (e.g. health ping faults) don't leak into another.
+    // The grant token stub is the only one tests rely on by default, so it is recreated here.
+    hmppsAuth.resetAll()
     hmppsAuth.stubGrantToken()
   }
 
@@ -76,6 +81,26 @@ class HmppsAuthMockServer : WireMockServer(WIREMOCK_PORT) {
           .withStatus(status),
       ),
     )
+  }
+
+  fun stubHealthPingFaultThenOk() {
+    stubFor(
+      get("/auth/health/ping").inScenario("ping").whenScenarioStateIs(STARTED)
+        .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER))
+        .willSetStateTo("recovered"),
+    )
+    stubFor(
+      get("/auth/health/ping").inScenario("ping").whenScenarioStateIs("recovered")
+        .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"status":"UP"}""")),
+    )
+  }
+
+  fun stubHealthPingFault() {
+    stubFor(get("/auth/health/ping").willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)))
+  }
+
+  fun assertNumberHealthPingCalls(numberOfCalls: Int) {
+    verify(exactly(numberOfCalls), getRequestedFor(urlEqualTo("/auth/health/ping")))
   }
 
   fun assertNumberStubGrantTokenCalls(numberOfCalls: Int) {
