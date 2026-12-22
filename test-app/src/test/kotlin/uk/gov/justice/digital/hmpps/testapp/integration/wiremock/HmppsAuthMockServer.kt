@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.testapp.integration.wiremock
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.exactly
@@ -10,7 +11,6 @@ import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
-import com.github.tomakehurst.wiremock.http.Fault
 import com.github.tomakehurst.wiremock.http.HttpHeader
 import com.github.tomakehurst.wiremock.http.HttpHeaders
 import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
@@ -83,10 +83,10 @@ class HmppsAuthMockServer : WireMockServer(WIREMOCK_PORT) {
     )
   }
 
-  fun stubHealthPingFaultThenOk() {
+  fun stubHealthPingFailureThenOk(failure: ResponseDefinitionBuilder) {
     stubFor(
       get("/auth/health/ping").inScenario("ping").whenScenarioStateIs(STARTED)
-        .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER))
+        .willReturn(failure)
         .willSetStateTo("recovered"),
     )
     stubFor(
@@ -95,8 +95,8 @@ class HmppsAuthMockServer : WireMockServer(WIREMOCK_PORT) {
     )
   }
 
-  fun stubHealthPingFault() {
-    stubFor(get("/auth/health/ping").willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)))
+  fun stubHealthPingFailure(failure: ResponseDefinitionBuilder) {
+    stubFor(get("/auth/health/ping").willReturn(failure))
   }
 
   fun assertNumberHealthPingCalls(numberOfCalls: Int) {

@@ -23,7 +23,11 @@ private fun WebClient.ping(): Mono<Health> = get()
   .uri("/health/ping")
   .retrieve()
   .toEntity(String::class.java)
-  .retryWhen(Retry.max(1).filter { it is WebClientRequestException })
+  .retryWhen(
+    Retry.max(1)
+      .filter { it is WebClientRequestException }
+      .onRetryExhaustedThrow { _, signal -> signal.failure() },
+  )
   .flatMap { Mono.just(Health.up().withDetail("HttpStatus", it.statusCode).build()) }
   .onErrorResume(WebClientResponseException::class.java) {
     Mono.just(
