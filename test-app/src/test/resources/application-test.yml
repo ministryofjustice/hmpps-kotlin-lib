@@ -5,6 +5,8 @@ management.endpoint:
   health.cache.time-to-live: 0
   info.cache.time-to-live: 0
 
+api.health-timeout: 1s
+
 api.base.url:
   hmpps-auth: http://localhost:8090/auth
   prison-api: http://localhost:8091

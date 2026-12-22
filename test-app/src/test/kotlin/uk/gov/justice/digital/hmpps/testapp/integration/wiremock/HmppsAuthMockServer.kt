@@ -1,16 +1,19 @@
 package uk.gov.justice.digital.hmpps.testapp.integration.wiremock
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.exactly
 import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.http.HttpHeader
 import com.github.tomakehurst.wiremock.http.HttpHeaders
+import com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
@@ -33,7 +36,9 @@ class HmppsAuthApiExtension :
   }
 
   override fun beforeEach(context: ExtensionContext) {
-    hmppsAuth.resetRequests()
+    // Reset stubs as well as requests so that stubs set by one test (e.g. health ping faults) don't leak into another.
+    // The grant token stub is the only one tests rely on by default, so it is recreated here.
+    hmppsAuth.resetAll()
     hmppsAuth.stubGrantToken()
   }
 
@@ -76,6 +81,26 @@ class HmppsAuthMockServer : WireMockServer(WIREMOCK_PORT) {
           .withStatus(status),
       ),
     )
+  }
+
+  fun stubHealthPingFailureThenOk(failure: ResponseDefinitionBuilder) {
+    stubFor(
+      get("/auth/health/ping").inScenario("ping").whenScenarioStateIs(STARTED)
+        .willReturn(failure)
+        .willSetStateTo("recovered"),
+    )
+    stubFor(
+      get("/auth/health/ping").inScenario("ping").whenScenarioStateIs("recovered")
+        .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"status":"UP"}""")),
+    )
+  }
+
+  fun stubHealthPingFailure(failure: ResponseDefinitionBuilder) {
+    stubFor(get("/auth/health/ping").willReturn(failure))
+  }
+
+  fun assertNumberHealthPingCalls(numberOfCalls: Int) {
+    verify(exactly(numberOfCalls), getRequestedFor(urlEqualTo("/auth/health/ping")))
   }
 
   fun assertNumberStubGrantTokenCalls(numberOfCalls: Int) {
